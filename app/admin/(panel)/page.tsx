@@ -24,7 +24,7 @@ export default async function AdminOverviewPage() {
 
       <section className="admin-dashboard-grid">
         <article className="admin-panel-card">
-          <div className="admin-section-heading"><h3>ثبت‌نام‌های اخیر</h3>{session.permissions.includes("users.read") ? <AdminButton href="/users" variant="secondary">همه کاربران</AdminButton> : null}</div>
+          <div className="admin-section-heading"><h3>ثبت‌نام‌های اخیر</h3>{session.permissions.includes("users.read") ? <AdminButton href="/admin/users" variant="secondary">همه کاربران</AdminButton> : null}</div>
           <AdminDataTable
             rows={data.recentUsers}
             getRowKey={(row) => row.id}
@@ -39,14 +39,14 @@ export default async function AdminOverviewPage() {
         </article>
 
         <article className="admin-panel-card">
-          <div className="admin-section-heading"><h3>جلسات آینده</h3>{session.permissions.includes("sessions.read") ? <AdminButton href="/sessions" variant="secondary">همه جلسات</AdminButton> : null}</div>
+          <div className="admin-section-heading"><h3>جلسات آینده</h3>{session.permissions.includes("sessions.read") ? <AdminButton href="/admin/sessions" variant="secondary">همه جلسات</AdminButton> : null}</div>
           <AdminDataTable
             rows={data.upcomingSessions}
             getRowKey={(row) => row.id}
             columns={[
               { key: "title", label: "جلسه", render: (row) => <span>{row.title}</span> },
               { key: "email", label: "کاربر", render: (row) => <span dir="ltr">{row.email}</span> },
-              { key: "startsAt", label: "زمان", render: (row) => <span>{row.startsAt.toLocaleString("fa-IR")}</span> },
+              { key: "startsAt", label: "زمان", render: (row) => <span>{row.startsAt.toLocaleString("fa-IR-u-ca-gregory", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })}</span> },
               { key: "status", label: "وضعیت", render: (row) => <AdminStatusBadge tone={row.status === AppointmentStatus.RESCHEDULED ? "warning" : "info"}>{row.status === AppointmentStatus.RESCHEDULED ? "تغییرزمان‌یافته" : "برنامه‌ریزی‌شده"}</AdminStatusBadge> },
             ]}
             empty={<p className="admin-table-empty">جلسه آینده‌ای ثبت نشده است.</p>}

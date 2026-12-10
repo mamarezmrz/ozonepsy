@@ -1,10 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { getNormalizedHost, isAdminHost, isAdminPath } from "@/lib/admin/host";
-
-function notFoundResponse() {
-  return new NextResponse("Not Found", { status: 404 });
-}
+import { isAdminPath } from "@/lib/admin/host";
 
 function adminResponse(response: NextResponse) {
   response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
@@ -15,36 +11,17 @@ function adminResponse(response: NextResponse) {
   return response;
 }
 
-function isStaticAsset(pathname: string) {
-  return /\.(?:css|js|map|ico|png|jpe?g|gif|svg|webp|avif|woff2?|ttf|otf|mp4|webm)$/i.test(pathname);
-}
-
 /**
- * Routes the private admin host to the internal /admin route tree.
- * Authentication and authorization are intentionally enforced again in the
- * admin layout and server-side application services.
+ * Keeps admin responses private while serving the admin UI and API from the
+ * primary domain's path-based route tree.
+ *
+ * Authentication and authorization remain enforced by the admin layout and
+ * each admin API handler. The proxy intentionally does not inspect hostnames
+ * or rewrite alternate admin paths.
  */
 export function proxy(request: NextRequest) {
-  const pathname = request.nextUrl.pathname;
-  const host = getNormalizedHost(request.headers.get("host"));
-  const adminHost = isAdminHost(host);
-
-  if (isAdminPath(pathname) && !adminHost) {
-    return notFoundResponse();
-  }
-
-  if (!adminHost || pathname.startsWith("/_next/") || pathname === "/favicon.ico" || isStaticAsset(pathname)) {
-    return NextResponse.next();
-  }
-
-  if (pathname.startsWith("/api/")) {
-    return pathname.startsWith("/api/admin/") || pathname === "/api/admin"
-      ? adminResponse(NextResponse.next())
-      : notFoundResponse();
-  }
-
-  const internalPath = pathname === "/" ? "/admin" : `/admin${pathname}`;
-  return adminResponse(NextResponse.rewrite(new URL(`${internalPath}${request.nextUrl.search}`, request.url)));
+  if (!isAdminPath(request.nextUrl.pathname)) return NextResponse.next();
+  return adminResponse(NextResponse.next());
 }
 
 export const config = {

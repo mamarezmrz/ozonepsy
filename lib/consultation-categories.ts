@@ -68,7 +68,7 @@ const individualCases = [
 
 const individualCasesDescription = "مشاوره فردی به هر آن چیزی که برای توسعه فردی، درمان اختلالات روانی و ارتقاء سلامت روان نیاز است، می‌پردازد. این مشاوره به صورت محرمانه بین شما و تراپیست مورد نظر انجام می‌شود.";
 
-const individualFaqItems: ConsultationCategoryFaq[] = [
+export const individualFaqItems: ConsultationCategoryFaq[] = [
   { question: "چطور می‌فهمم مشاوره فردی برای من مناسبه یا نه؟", answer: "پاسخ سوال" },
   { question: "آیا میشه فقط یک جلسه مشاوره گرفت یا باید حتماً دوره‌ای باشه؟", answer: "پاسخ سوال" },
   { question: "چند جلسه لازم هست برای رفع یک مشکل معمولی؟", answer: "پاسخ سوال" },
@@ -77,7 +77,7 @@ const individualFaqItems: ConsultationCategoryFaq[] = [
   { question: "چطور می‌تونم بهترین روانشناس رو برای خودم انتخاب کنم؟", answer: "پاسخ سوال" },
 ];
 
-const coupleFaqItems: ConsultationCategoryFaq[] = [
+export const coupleFaqItems: ConsultationCategoryFaq[] = [
   { question: "آیا مشاوره فقط برای وقتی است که کار به جدایی کشیده باشد؟", answer: "پاسخ سوال" },
   { question: "مشاوره زوجی واقعاً می‌تونه جلوی طلاق رو بگیره؟", answer: "پاسخ سوال" },
   { question: "مشاوره واقعاً طرف هیچ‌کدوم رو نمی‌گیره؟", answer: "پاسخ سوال" },
@@ -86,13 +86,22 @@ const coupleFaqItems: ConsultationCategoryFaq[] = [
   { question: "چند جلسه لازمه تا تغییر حس بشه؟", answer: "پاسخ سوال" },
 ];
 
-const teenagerFaqItems: ConsultationCategoryFaq[] = [
+export const teenagerFaqItems: ConsultationCategoryFaq[] = [
   { question: "مشاوره فقط برای بچه‌هایی که مشکل جدی دارن لازمه؟", answer: "پاسخ سوال" },
   { question: "مشاوره می‌تونه روی مشکلات درسی یا تمرکز هم تأثیر بذاره؟", answer: "پاسخ سوال" },
   { question: "آیا این جلسات به بهبود رابطه والدین با فرزند هم کمک می‌کنه؟", answer: "پاسخ سوال" },
   { question: "آیا والدین هم باید توی جلسه حضور داشته باشن؟", answer: "پاسخ سوال" },
   { question: "چطور مطمئن بشم بچه‌م توی جلسه راحت خواهد بود؟", answer: "پاسخ سوال" },
   { question: "چند جلسه معمولاً لازمه تا تأثیرش مشخص بشه؟", answer: "پاسخ سوال" },
+];
+
+export const groupFaqItems: ConsultationCategoryFaq[] = [
+  { question: "گروه‌درمانی دقیقاً چیه و چه فرقی با مشاوره فردی داره؟", answer: "پاسخ سوال" },
+  { question: "چه چیزی باعث میشه گروه‌درمانی اثربخش‌تر از جلسات فردی باشه؟", answer: "پاسخ سوال" },
+  { question: "اولین جلسه گروه‌درمانی چطور پیش میره؟", answer: "پاسخ سوال" },
+  { question: "من می‌تونم فقط شنونده باشم یا لازمه حتماً حرف بزنم؟", answer: "پاسخ سوال" },
+  { question: "می‌شه از هر جای دنیا به گروه‌درمانی آنلاین وصل شد؟", answer: "پاسخ سوال" },
+  { question: "آیا گروه‌درمانی جایگزین مشاوره فردی می‌شه یا بهتره همزمان انجام بشه؟", answer: "پاسخ سوال" },
 ];
 
 const coupleIntro = `گاهی در دل طبیعت، دو اتم اکسیژن کنار هم قرار می‌گیرند؛

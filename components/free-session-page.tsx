@@ -49,12 +49,12 @@ export function FreeSessionPage({ content }: { content?: PublicContent }) {
         <HomeTestimonials items={content?.testimonials} />
       </section>
 
-      <section className="free-session-faq home-faq" aria-labelledby="free-session-faq-title">
+      {content?.faqs?.length ? <section className="free-session-faq home-faq" aria-labelledby="free-session-faq-title">
         <div className="home-faq-inner">
           <h2 id="free-session-faq-title">سوالات متداول پیش مشاوره رایگان</h2>
           <HomeFaq items={content?.faqs} />
         </div>
-      </section>
+      </section> : null}
     </main>
   );
 }
@@ -70,7 +70,8 @@ function FreeSessionForm() {
     setNotification(null);
     setCountryError(false);
 
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const selectedCountry = String(form.get("country") ?? "");
     if (!selectedCountry) {
       setCountryError(true);
@@ -84,6 +85,8 @@ function FreeSessionForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          fullName: form.get("fullName"),
+          email: form.get("email"),
           country: selectedCountry,
           phone: form.get("phone"),
           message: form.get("message"),
@@ -97,7 +100,7 @@ function FreeSessionForm() {
       }
 
       setNotification({ message: result.message ?? "درخواست شما با موفقیت ثبت شد.", tone: "success" });
-      event.currentTarget.reset();
+      formElement.reset();
       setCountry("");
     } catch {
       setNotification({ message: "ارتباط با سرور برقرار نشد. دوباره تلاش کنید.", tone: "error" });
@@ -116,6 +119,12 @@ function FreeSessionForm() {
         />
       )}
       <form className="free-session-form" noValidate onSubmit={handleSubmit}>
+        <label htmlFor="free-session-full-name">نام و نام خانوادگی</label>
+        <input id="free-session-full-name" name="fullName" type="text" autoComplete="name" required />
+
+        <label htmlFor="free-session-email">ایمیل</label>
+        <input id="free-session-email" name="email" type="email" autoComplete="email" dir="ltr" required />
+
         <label htmlFor="free-session-country">کشور خود را انتخاب کنید</label>
         <CustomSelect
           options={countryOptions}
@@ -135,7 +144,7 @@ function FreeSessionForm() {
         <input id="free-session-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" dir="ltr" required />
 
         <label htmlFor="free-session-message">توضیح مختصری در مورد دلیل مراجعه‌تان بنویسید</label>
-        <textarea id="free-session-message" name="message" rows={4} />
+        <textarea id="free-session-message" name="message" rows={4} required />
 
         <button type="submit" disabled={isSubmitting}>{isSubmitting ? "لطفاً صبر کنید" : "ثبت درخواست"}</button>
       </form>

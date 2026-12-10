@@ -2,6 +2,7 @@ import {
   AppointmentStatus,
   EntitlementStatus,
   OrderStatus,
+  ProductKind,
   SessionUsageStatus,
   SupportContributionStatus,
 } from "@/lib/generated/prisma/enums";
@@ -23,6 +24,13 @@ export type DashboardSession = {
   completed: number;
   remaining: number;
   nextAppointment?: string;
+  nextAppointmentLink?: string;
+  nextAppointmentTimestamp?: number;
+  isStandalone?: boolean;
+  appointments: {
+    upcoming: Array<{ id: string; date: string; time: string; therapist: string; dateTime: string; meetingUrl?: string }>;
+    completed: Array<{ id: string; date: string; time: string; therapist: string; dateTime: string; meetingUrl?: string }>;
+  };
 };
 
 export type DashboardCard = {
@@ -42,6 +50,7 @@ export type DashboardGroupSession = {
 };
 
 export type DashboardGroupTherapyCard = DashboardCard & {
+  meetingUrl?: string;
   sessions: DashboardGroupSession[];
 };
 
@@ -139,7 +148,7 @@ function reviewPage(product: { kind: string; slug: string; title: string } | nul
   if (product.kind === "COURSE") return { pageTitle: product.title, pageHref: `/courses/${product.slug}` };
   if (product.kind === "GROUP") return { pageTitle: product.title, pageHref: "/group-therapy" };
   if (product.kind === "CONSULTATION") return { pageTitle: product.title, pageHref: "/consultations/individual" };
-  return { pageTitle: product.title, pageHref: "/consultations" };
+  return { pageTitle: product.title, pageHref: "/pricing" };
 }
 
 export async function getDashboardData(userId: string): Promise<DashboardData> {
@@ -164,13 +173,21 @@ export async function getDashboardData(userId: string): Promise<DashboardData> {
               title: true,
               description: true,
               kind: true,
+              groupTherapy: {
+                select: {
+                  meetingUrl: true,
+                  sessions: {
+                    orderBy: { order: "asc" },
+                    select: { id: true, title: true, startsAt: true },
+                  },
+                },
+              },
             },
           },
           appointments: {
-            where: { status: "SCHEDULED" },
+            where: { status: { in: [AppointmentStatus.SCHEDULED, AppointmentStatus.RESCHEDULED, AppointmentStatus.COMPLETED] } },
             orderBy: { startsAt: "asc" },
-            take: 1,
-            select: { startsAt: true },
+            select: { id: true, status: true, startsAt: true, meetingUrl: true, specialist: { select: { displayName: true } } },
           },
           usages: { select: { status: true } },
         },
@@ -235,6 +252,17 @@ export async function getDashboardData(userId: string): Promise<DashboardData> {
     _sum: { amountMinor: true },
   });
 
+  const standaloneAppointments = await prisma.appointment.findMany({
+    where: {
+      userId,
+      entitlementId: null,
+      status: { in: [AppointmentStatus.SCHEDULED, AppointmentStatus.RESCHEDULED, AppointmentStatus.COMPLETED] },
+      product: { kind: { in: [ProductKind.CONSULTATION, ProductKind.PACKAGE] } },
+    },
+    orderBy: { startsAt: "asc" },
+    select: { id: true, status: true, startsAt: true, meetingUrl: true, specialist: { select: { displayName: true } }, product: { select: { title: true } } },
+  });
+
   const groupEntitlementIds = user.entitlements
     .filter((entitlement) => entitlement.product.kind === "GROUP")
     .map((entitlement) => entitlement.id);
@@ -282,31 +310,93 @@ export async function getDashboardData(userId: string): Promise<DashboardData> {
       courses.push(card);
     } else if (product.kind === "GROUP") {
       const appointments = groupAppointmentsByEntitlement.get(entitlement.id) ?? [];
+      const scheduledGroupSessions = product.groupTherapy?.sessions ?? [];
+      const rawMeetingUrl = product.groupTherapy?.meetingUrl;
+      let meetingUrl: string | undefined;
+      if (rawMeetingUrl) {
+        try {
+          const parsedMeetingUrl = new URL(rawMeetingUrl);
+          if (["http:", "https:"].includes(parsedMeetingUrl.protocol)) meetingUrl = parsedMeetingUrl.toString();
+        } catch {
+          meetingUrl = undefined;
+        }
+      }
       groupTherapy.push({
         ...card,
-        sessions: appointments.map((appointment, index) => ({
-          id: appointment.id,
-          title: `جلسه ${toPersianDigits(index + 1)}`,
-          date: formatSessionDate(appointment.startsAt),
-          time: formatSessionTime(appointment.startsAt),
-          completed:
-            appointment.status === AppointmentStatus.COMPLETED ||
-            appointment.usage?.status === SessionUsageStatus.COMPLETED,
-        })),
+        meetingUrl,
+        sessions: scheduledGroupSessions.length
+          ? scheduledGroupSessions.map((session) => ({
+              id: session.id,
+              title: session.title,
+              date: formatSessionDate(session.startsAt),
+              time: formatSessionTime(session.startsAt),
+              completed: session.startsAt.getTime() < Date.now(),
+            }))
+          : appointments.map((appointment, index) => ({
+              id: appointment.id,
+              title: `جلسه ${toPersianDigits(index + 1)}`,
+              date: formatSessionDate(appointment.startsAt),
+              time: formatSessionTime(appointment.startsAt),
+              completed:
+                appointment.startsAt.getTime() < Date.now() ||
+                appointment.status === AppointmentStatus.COMPLETED ||
+                appointment.usage?.status === SessionUsageStatus.COMPLETED,
+            })),
       });
     } else {
+      const upcomingAppointments = entitlement.appointments.filter((appointment) =>
+        (appointment.status === AppointmentStatus.SCHEDULED || appointment.status === AppointmentStatus.RESCHEDULED) && appointment.startsAt.getTime() > Date.now(),
+      );
       individualSessions.push({
         id: entitlement.id,
         title: product.title,
         total,
         completed,
         remaining: Math.max(total - completed, 0),
-        nextAppointment: entitlement.appointments[0]
-          ? formatAppointmentDate(entitlement.appointments[0].startsAt)
+        nextAppointment: upcomingAppointments[0]
+          ? formatAppointmentDate(upcomingAppointments[0].startsAt)
           : undefined,
+        nextAppointmentLink: upcomingAppointments[0]?.meetingUrl || undefined,
+        nextAppointmentTimestamp: upcomingAppointments[0]?.startsAt.getTime(),
+        appointments: {
+          upcoming: upcomingAppointments
+            .map((appointment) => ({ id: appointment.id, date: formatSessionDate(appointment.startsAt), time: formatSessionTime(appointment.startsAt), therapist: appointment.specialist?.displayName || "متخصص اُزون", dateTime: appointment.startsAt.toISOString(), meetingUrl: appointment.meetingUrl || undefined })),
+          completed: entitlement.appointments
+            .filter((appointment) => appointment.status === AppointmentStatus.COMPLETED)
+            .map((appointment) => ({ id: appointment.id, date: formatSessionDate(appointment.startsAt), time: formatSessionTime(appointment.startsAt), therapist: appointment.specialist?.displayName || "متخصص اُزون", dateTime: appointment.startsAt.toISOString(), meetingUrl: appointment.meetingUrl || undefined })),
+        },
       });
     }
   }
+
+  const now = Date.now();
+  for (const appointment of standaloneAppointments) {
+    const isUpcoming = (appointment.status === AppointmentStatus.SCHEDULED || appointment.status === AppointmentStatus.RESCHEDULED) && appointment.startsAt.getTime() > now;
+    const isCompleted = appointment.status === AppointmentStatus.COMPLETED;
+    if (!isUpcoming && !isCompleted) continue;
+    const appointmentView = {
+      id: appointment.id,
+      date: formatSessionDate(appointment.startsAt),
+      time: formatSessionTime(appointment.startsAt),
+      therapist: appointment.specialist?.displayName || "متخصص اُزون",
+      dateTime: appointment.startsAt.toISOString(),
+      meetingUrl: appointment.meetingUrl || undefined,
+    };
+    individualSessions.push({
+      id: appointment.id,
+      title: appointment.product.title,
+      total: 0,
+      completed: 0,
+      remaining: 0,
+      isStandalone: true,
+      nextAppointment: isUpcoming ? formatAppointmentDate(appointment.startsAt) : undefined,
+      nextAppointmentLink: isUpcoming ? appointment.meetingUrl || undefined : undefined,
+      nextAppointmentTimestamp: isUpcoming ? appointment.startsAt.getTime() : undefined,
+      appointments: { upcoming: isUpcoming ? [appointmentView] : [], completed: isCompleted ? [appointmentView] : [] },
+    });
+  }
+
+  individualSessions.sort((left, right) => (left.nextAppointmentTimestamp ?? Number.POSITIVE_INFINITY) - (right.nextAppointmentTimestamp ?? Number.POSITIVE_INFINITY));
 
   return {
     profile: {

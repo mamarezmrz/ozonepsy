@@ -26,11 +26,12 @@ export default async function CategoryPage({ params }: { params: Promise<{ categ
   const content = getConsultationCategoryContent(category);
   if (!content) notFound();
   const reviewProductSlug = content.slug === "individual" ? "individual-consultation" : content.slug === "teenagers" ? "teenagers" : content.slug === "couples" ? "couples" : null;
+  const faqPageKey = content.slug === "individual" ? "consultation-individual" : content.slug === "couples" ? "consultation-couples" : "consultation-teenagers";
   const [reviews, dynamicBenefits, dynamicCases, publicContent] = await Promise.all([
     reviewProductSlug ? getPublishedReviewsForProductSlug(reviewProductSlug) : Promise.resolve([]),
     getPublicConsultationBenefits(content.slug),
     getPublicConsultationCases(content.slug),
-    getPublicContent(),
+    getPublicContent(faqPageKey),
   ]);
 
   return <><SiteHeader /><ConsultationCategoryPage content={content} reviews={reviews} reviewProductSlug={reviewProductSlug} dynamicBenefits={dynamicBenefits} dynamicCases={dynamicCases} faqItems={publicContent.faqs} /><SiteFooter /></>;

@@ -1,0 +1,23 @@
+import { NextResponse } from "next/server";
+import { hasSameOrigin } from "@/lib/admin/security";
+import { requireAdminPermissionFromSession } from "@/lib/admin/authorization";
+import { requireAdminSession } from "@/lib/admin/session";
+import { adminErrorResponse } from "@/lib/admin/errors";
+import { adminGroupTherapySchema } from "@/lib/admin/validation";
+import { deleteAdminTherapyProduct, getAdminTherapyProduct, updateAdminGroupTherapy } from "@/lib/admin/therapy-products";
+
+type Context = { params: Promise<{ id: string }> };
+
+export async function GET(request: Request, { params }: Context) {
+  try { const session = await requireAdminSession(); requireAdminPermissionFromSession(session, "products.read"); const { id } = await params; return NextResponse.json({ ok: true, data: await getAdminTherapyProduct("group", id) }); } catch (error) { return adminErrorResponse(error); }
+}
+
+export async function PATCH(request: Request, { params }: Context) {
+  if (!hasSameOrigin(request)) return NextResponse.json({ code: "FORBIDDEN", message: "درخواست معتبر نیست." }, { status: 403 });
+  try { const session = await requireAdminSession(); requireAdminPermissionFromSession(session, "products.write"); const input = adminGroupTherapySchema.parse(await request.json()); const { id } = await params; return NextResponse.json({ ok: true, message: "گروه‌درمانی ویرایش شد.", data: await updateAdminGroupTherapy(session.userId, id, input) }); } catch (error) { return adminErrorResponse(error); }
+}
+
+export async function DELETE(request: Request, { params }: Context) {
+  if (!hasSameOrigin(request)) return NextResponse.json({ code: "FORBIDDEN", message: "درخواست معتبر نیست." }, { status: 403 });
+  try { const session = await requireAdminSession(); requireAdminPermissionFromSession(session, "products.write"); const { id } = await params; return NextResponse.json({ ok: true, message: "گروه‌درمانی حذف شد.", data: await deleteAdminTherapyProduct(session.userId, "group", id) }); } catch (error) { return adminErrorResponse(error); }
+}

@@ -7,7 +7,10 @@ export type PublicPurchaseProduct = {
   description: string;
   kind: PublicProductKind;
   category: string;
+  tags: string[];
   priceMinor: number;
+  originalPriceMinor?: number;
+  discountPercent?: number;
   currency: string;
   accent: string;
   label: string;
@@ -36,13 +39,19 @@ export type PublicCoursePage = PublicPurchaseProduct & {
   deliveryMode: "RECORDED" | "LIVE";
   instructorName: string | null;
   coverUrl: string | null;
+  demoVideoUrl: string | null;
   modules: PublicCourseModule[];
 };
 
 export type PublicGroupTherapyPage = PublicPurchaseProduct & {
   kind: "group";
   coverUrl: string | null;
-  cohortLabel: string | null;
-  capacity: number | null;
-  schedulePolicy: string | null;
+  instructorName: string | null;
+  groupSessions: PublicGroupTherapySession[];
+};
+
+export type PublicGroupTherapySession = {
+  id: string;
+  title: string;
+  startsAt: string;
 };

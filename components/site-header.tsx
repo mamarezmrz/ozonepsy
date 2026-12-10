@@ -27,7 +27,6 @@ const navigationLinks = [
 ] as const;
 
 const breadcrumbLabels: Record<string, string> = {
-  "/consultations": "حوزه‌های مشاوره",
   "/courses": "دوره‌های روانشناسی",
   "/group-therapy": "گروه درمانی",
   "/therapists": "مشاوران اُزون",
@@ -83,12 +82,45 @@ export function SiteHeader({
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [consultationsOpen, setConsultationsOpen] = useState(false);
+  const [headerVisible, setHeaderVisible] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>("login");
   const [headerUser, setHeaderUser] = useState<SiteHeaderUser | null>(initialUser);
   const [notification, setNotification] = useState<{ message: string; tone: "success" | "error" } | null>(null);
   const consultationsRef = useRef<HTMLDivElement>(null);
+  const previousScrollY = useRef(0);
   const isAuthenticated = Boolean(headerUser);
+
+  useEffect(() => {
+    previousScrollY.current = window.scrollY;
+
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+      const previousScrollYValue = previousScrollY.current;
+
+      if (currentScrollY <= 8 || currentScrollY < previousScrollYValue - 4 || menuOpen || consultationsOpen) {
+        setHeaderVisible(true);
+      } else if (currentScrollY > previousScrollYValue + 4) {
+        setHeaderVisible(false);
+      }
+
+      previousScrollY.current = currentScrollY;
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [consultationsOpen, menuOpen]);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("auth") !== "forgot") return;
+
+    const openTimeout = window.setTimeout(() => {
+      setAuthModalMode("forgot");
+      setAuthModalOpen(true);
+    }, 0);
+    return () => window.clearTimeout(openTimeout);
+  }, []);
 
   useEffect(() => {
     if (!consultationsOpen) return;
@@ -103,6 +135,20 @@ export function SiteHeader({
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [consultationsOpen]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const previousDocumentOverflow = document.documentElement.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.documentElement.style.overflow = previousDocumentOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+    };
+  }, [menuOpen]);
+
   const closeMenu = () => {
     setMenuOpen(false);
     setConsultationsOpen(false);
@@ -116,7 +162,7 @@ export function SiteHeader({
 
   return (
     <>
-      <header className="site-header sticky top-0 z-40 bg-[#fafcfc]/95 backdrop-blur">
+      <header className={`site-header sticky top-0 z-40 bg-[#fafcfc]/95 backdrop-blur${!headerVisible && !menuOpen && !consultationsOpen ? " is-hidden" : ""}`}>
       <div className="site-header-inner container-oz">
         <Link href="/" aria-label="اُزون" className="site-header-logo" onClick={closeMenu}>
           <Image src="/ozone-logo.svg" alt="اُزون" width={48} height={48} priority loading="eager" />
@@ -135,15 +181,13 @@ export function SiteHeader({
                 <span>حوزه‌های مشاوره</span>
                 <span className={`site-header-consultation-chevron${consultationsOpen ? " is-open" : ""}`} aria-hidden="true" />
               </button>
-              {consultationsOpen && (
-                <div id="consultations-submenu" className="site-header-submenu">
-                  {consultationLinks.map(([label, href]) => (
-                    <Link key={href} href={href} className="site-header-submenu-link focus-ring" onClick={closeMenu}>
-                      <span>{label}</span>
-                    </Link>
-                  ))}
-                </div>
-              )}
+              <div id="consultations-submenu" className={`site-header-submenu${consultationsOpen ? " is-open" : ""}`} aria-hidden={!consultationsOpen}>
+                {consultationLinks.map(([label, href]) => (
+                  <Link key={href} href={href} className="site-header-submenu-link focus-ring" onClick={closeMenu}>
+                    <span>{label}</span>
+                  </Link>
+                ))}
+              </div>
             </div>
             {navigationLinks.map(([label, href]) => (
               <Link key={href} href={href} className="site-header-nav-link focus-ring" onClick={closeMenu}>
@@ -176,13 +220,14 @@ export function SiteHeader({
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((open) => !open)}
           >
-            <span aria-hidden="true">☰</span>
+            <span className={`site-header-menu-icon${menuOpen ? " is-open" : ""}`} aria-hidden="true"><span /><span /><span /></span>
           </button>
         </div>
       </div>
       </header>
+      {menuOpen && <div className="site-header-menu-backdrop" aria-hidden="true" />}
       {showBreadcrumb && pathname !== "/" && (
-        <nav className="page-breadcrumb" aria-label="مسیر صفحه">
+        <nav className={`page-breadcrumb${!headerVisible && !menuOpen && !consultationsOpen ? " is-hidden" : ""}`} aria-label="مسیر صفحه">
           <div className="page-breadcrumb-inner container-oz">
             <Link href="/">خانه</Link>
             <span aria-hidden="true">›</span>

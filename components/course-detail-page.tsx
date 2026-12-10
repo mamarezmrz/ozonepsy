@@ -5,6 +5,7 @@ import Link from "next/link";
 import { type ChangeEvent, type CSSProperties, useEffect, useRef, useState } from "react";
 import { AboutPreconsultation } from "@/components/about-page";
 import { ConsultationTestimonials } from "@/components/consultation-testimonials";
+import { CourseDescription } from "@/components/course-description";
 import type { PublicCoursePage } from "@/lib/public/catalog-types";
 import type { PublicReview } from "@/lib/reviews";
 
@@ -14,7 +15,8 @@ const persianDigits = "۰۱۲۳۴۵۶۷۸۹";
 
 export function CourseDetailPage({ product, userEmail, hasCourseAccess, reviews = [], reviewProductSlug = null }: { product: PublicCoursePage; userEmail: string; hasCourseAccess: boolean; reviews?: readonly PublicReview[]; reviewProductSlug?: string | null }) {
   const [expanded, setExpanded] = useState(false);
-  const [lessonListHeight, setLessonListHeight] = useState(collapsedLessonListHeight);
+  const [canExpandLessons, setCanExpandLessons] = useState(false);
+  const [lessonListHeight, setLessonListHeight] = useState<number | null>(null);
   const [videoOpen, setVideoOpen] = useState(false);
   const [videoClosing, setVideoClosing] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
@@ -48,6 +50,34 @@ export function CourseDetailPage({ product, userEmail, hasCourseAccess, reviews 
       }
     };
   }, []);
+
+  const courseLessons = product.modules.flatMap((module) => module.lessons);
+
+  useEffect(() => {
+    const list = lessonListRef.current;
+
+    if (!list) {
+      return;
+    }
+
+    const measureLessons = () => {
+      const needsExpansion = list.scrollHeight > collapsedLessonListHeight + 1;
+      setCanExpandLessons(needsExpansion);
+
+      if (!needsExpansion) {
+        setExpanded(false);
+        setLessonListHeight(list.scrollHeight);
+      } else if (!expanded) {
+        setLessonListHeight(collapsedLessonListHeight);
+      }
+    };
+
+    measureLessons();
+    const observer = new ResizeObserver(measureLessons);
+    observer.observe(list);
+
+    return () => observer.disconnect();
+  }, [courseLessons.length, expanded]);
 
   const openVideo = (source: string, title: string) => {
     if (videoCloseTimerRef.current) {
@@ -204,8 +234,8 @@ export function CourseDetailPage({ product, userEmail, hasCourseAccess, reviews 
     });
   };
 
-  const courseLessons = product.modules.flatMap((module) => module.lessons);
-  const previewLesson = courseLessons.find((lesson) => lesson.isPreview && lesson.mediaUrl);
+  const previewVideo = product.demoVideoUrl;
+  const previewTitle = "دموی دوره";
 
   return (
     <main className="course-detail-page">
@@ -217,12 +247,10 @@ export function CourseDetailPage({ product, userEmail, hasCourseAccess, reviews 
         <section className="course-detail-hero" aria-labelledby="course-detail-title">
           <div className="course-detail-copy">
             <h1 id="course-detail-title">{product.title}</h1>
-            <p>{product.description}</p>
-            <div className="course-detail-tags" aria-label="دسته‌بندی دوره">
-              <span>مشاوره فردی</span>
-              <span>مشاوره فردی</span>
-              <span>گروه درمانی</span>
-            </div>
+            <CourseDescription description={product.description} clamp className="course-detail-hero-description" />
+            {product.tags.length ? <div className="course-detail-tags" aria-label="دسته‌بندی دوره">
+              {product.tags.map((tag) => <span key={tag}>{tag}</span>)}
+            </div> : null}
             {hasCourseAccess ? null : (
               <div className="course-detail-purchase">
                 <span className="course-detail-price">
@@ -257,15 +285,12 @@ export function CourseDetailPage({ product, userEmail, hasCourseAccess, reviews 
 
           <div className="course-detail-section">
             <h2>توضیحات</h2>
-            <p>
-              {product.description} در این دوره، شرکت‌کنندگان با مفاهیمی چون مدیریت استرس، ارتباطات مؤثر و خودآگاهی آشنا می‌شوند.
-              همچنین تکنیک‌های حل مسئله و کار با هیجانات به آن‌ها کمک می‌کند تا اعتماد به نفس خود را تقویت کرده و زمان خود را به بهترین شکل مدیریت کنند.
-            </p>
+            <CourseDescription description={product.description} className="course-detail-body-description" />
           </div>
 
-          <section className="course-detail-section course-detail-demo" aria-labelledby="course-demo-title">
+          {previewVideo ? <section className="course-detail-section course-detail-demo" aria-labelledby="course-demo-title">
             <h2 id="course-demo-title">دموی دوره</h2>
-            <button type="button" className="course-demo-preview focus-ring" onClick={() => previewLesson?.mediaUrl && openVideo(previewLesson.mediaUrl, previewLesson.title)} disabled={!previewLesson} aria-label="پخش دموی دوره">
+            <button type="button" className="course-demo-preview focus-ring" onClick={() => previewVideo && openVideo(previewVideo, previewTitle)} disabled={!previewVideo} aria-label="پخش دموی دوره">
               <Image
                 src={asset("image-21.png")}
                 alt="پیش‌نمایش دموی دوره"
@@ -276,15 +301,15 @@ export function CourseDetailPage({ product, userEmail, hasCourseAccess, reviews 
               <span className="course-demo-overlay" aria-hidden="true" />
               <span className="course-demo-play" aria-hidden="true"><span /></span>
             </button>
-          </section>
+          </section> : null}
 
           <section className="course-detail-section course-detail-outline" aria-labelledby="course-outline-title">
             <h2 id="course-outline-title">سرفصل‌ها</h2>
             <div
               id="course-lesson-list"
               ref={lessonListRef}
-              className={`course-lesson-list${expanded ? " is-expanded" : ""}`}
-              style={{ height: `${lessonListHeight}px` }}
+              className={`course-lesson-list${canExpandLessons ? " is-collapsible" : ""}${expanded ? " is-expanded" : ""}`}
+              style={{ height: lessonListHeight === null ? "auto" : `${lessonListHeight}px` }}
             >
               {courseLessons.length ? courseLessons.map((lesson) => {
                 const canPlayLesson = Boolean(lesson.mediaUrl) && (lesson.isPreview || hasCourseAccess);
@@ -307,7 +332,7 @@ export function CourseDetailPage({ product, userEmail, hasCourseAccess, reviews 
                 );
               }) : <p className="course-detail-empty">هنوز سرفصل منتشرشده‌ای برای این دوره ثبت نشده است.</p>}
             </div>
-            <button
+            {canExpandLessons ? <button
               type="button"
               className="course-detail-more focus-ring"
               aria-expanded={expanded}
@@ -316,7 +341,7 @@ export function CourseDetailPage({ product, userEmail, hasCourseAccess, reviews 
             >
               <span>{expanded ? "بستن سرفصل‌ها" : "مشاهده بیشتر"}</span>
               <span className={`course-detail-more-chevron${expanded ? " is-open" : ""}`} aria-hidden="true" />
-            </button>
+            </button> : null}
           </section>
         </section>
       </div>

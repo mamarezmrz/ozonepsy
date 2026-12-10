@@ -74,7 +74,7 @@ function IndividualSessionCard({ session }: { session: DashboardSession }) {
         <strong>جلسه پیش رو</strong>
         {session.nextAppointment ? <time>{session.nextAppointment}</time> : <small>هنوز جلسه‌ای زمان‌بندی نشده</small>}
       </div>
-      <Link href={`/dashboard/entitlements/${session.id}`} className="user-dashboard-card-link">لینک جلسه<span className="user-dashboard-arrow" aria-hidden="true" /></Link>
+      {session.nextAppointmentLink ? <a href={session.nextAppointmentLink} target="_blank" rel="noopener noreferrer" className="user-dashboard-card-link">لینک جلسه<span className="user-dashboard-arrow" aria-hidden="true" /></a> : <span className="user-dashboard-card-link is-disabled" aria-disabled="true">لینک جلسه<span className="user-dashboard-arrow" aria-hidden="true" /></span>}
     </article>
   );
 }
@@ -86,7 +86,7 @@ function UsageCard({ session }: { session: DashboardSession }) {
         <strong>اعتبار باقی‌مانده</strong>
         <b>{toPersianDigits(session.remaining)} جلسه</b>
       </div>
-      <Link href="/consultations" className="user-dashboard-card-link">خرید پکیج<span className="user-dashboard-arrow" aria-hidden="true" /></Link>
+      <Link href="/pricing" className="user-dashboard-card-link">خرید پکیج<span className="user-dashboard-arrow" aria-hidden="true" /></Link>
     </article>
   );
 }
@@ -162,7 +162,7 @@ function PopulatedDashboard({ data }: { data: DashboardData }) {
         <PanelHeading title="جلسات فردی" href="/dashboard/sessions" linkLabel="جزئیات بیشتر" />
         <div className="user-dashboard-session-grid">
           {primarySession ? <IndividualSessionCard session={primarySession} /> : <div className="user-dashboard-inline-empty">تا کنون جلسه‌ای نداشته‌اید</div>}
-          {primarySession ? <UsageCard session={primarySession} /> : <div className="user-dashboard-inline-empty">اعتباری برای نمایش وجود ندارد</div>}
+          {primarySession?.isStandalone ? <div className="user-dashboard-inline-empty">این جلسه به‌صورت مستقل توسط اُزون زمان‌بندی شده است</div> : primarySession ? <UsageCard session={primarySession} /> : <div className="user-dashboard-inline-empty">اعتباری برای نمایش وجود ندارد</div>}
         </div>
       </section>
 

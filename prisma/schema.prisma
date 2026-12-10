@@ -21,6 +21,7 @@ enum RoleName {
   CONTENT_MANAGER
   SUPPORT
   INSTRUCTOR
+  THERAPIST
 }
 
 enum AuthTokenType {
@@ -49,6 +50,12 @@ enum CategoryStatus {
 enum SpecialistStatus {
   ACTIVE
   INACTIVE
+}
+
+enum SpecialistPayoutStatus {
+  PENDING
+  PAID
+  CANCELED
 }
 
 enum CourseDeliveryMode {
@@ -107,6 +114,12 @@ enum ContentStatus {
   ARCHIVED
 }
 
+enum AdminNotificationType {
+  PRECONSULTATION_REQUEST
+  REVIEW_SUBMITTED
+  THERAPIST_PROFILE_CHANGE
+}
+
 enum MediaStatus {
   ACTIVE
   ARCHIVED
@@ -140,6 +153,7 @@ model User {
   id                      String                   @id @default(uuid()) @db.Uuid
   email                   String                   @unique @db.VarChar(320)
   passwordHash            String?                  @db.VarChar(255)
+  mustChangePassword      Boolean                  @default(false)
   status                  UserStatus               @default(ACTIVE)
   emailVerifiedAt         DateTime?
   createdAt               DateTime                 @default(now())
@@ -148,6 +162,7 @@ model User {
   roles                   UserRole[]
   sessions                AuthSession[]
   adminSessions           AdminSession[]
+  authIdentities          AuthIdentity[]
   authTokens              AuthToken[]
   orders                  Order[]
   purchases               Purchase[]
@@ -156,6 +171,7 @@ model User {
   reviews                 Review[]
   supportContributions    SupportContribution[]
   preconsultationRequests PreconsultationRequest[]
+  specialistClientNotes   SpecialistClientNote[]
   auditLogs               AdminAuditLog[]          @relation("AuditActor")
   recordedUsages          SessionUsage[]           @relation("UsageRecordedBy")
   reversedUsages          SessionUsage[]           @relation("UsageReversedBy")
@@ -249,6 +265,35 @@ model AdminSession {
   @@index([expiresAt, revokedAt])
 }
 
+model AuthIdentity {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @db.Uuid
+  provider          String   @db.VarChar(40)
+  providerAccountId String   @db.VarChar(255)
+  email             String?  @db.VarChar(320)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model AdminNotification {
+  id          String                @id @default(uuid()) @db.Uuid
+  type        AdminNotificationType
+  title       String                @db.VarChar(240)
+  description String                @db.Text
+  href        String?               @db.VarChar(500)
+  targetId    String?               @db.Uuid
+  resolvedAt  DateTime?
+  createdAt   DateTime              @default(now())
+
+  @@index([createdAt])
+  @@index([type, createdAt])
+  @@index([type, targetId, resolvedAt])
+}
+
 model AdminLoginRateLimit {
   id              String    @id @default(uuid()) @db.Uuid
   keyHash         String    @unique @db.VarChar(64)
@@ -306,15 +351,41 @@ model Category {
   @@index([status, updatedAt])
 }
 
+model CourseTag {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique @db.VarChar(80)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model Specialist {
   id                   String                @id @default(uuid()) @db.Uuid
   slug                 String                @unique @db.VarChar(120)
   displayName          String                @db.VarChar(200)
   bio                  String?
+  aboutTitle           String?               @db.VarChar(240)
+  aboutDescription     String?
   specialty            String?               @db.VarChar(200)
+  specialtiesTitle     String?               @db.VarChar(240)
+  specialtiesItems     String[]              @default([])
+  educationTitle       String?               @db.VarChar(240)
+  educationItems       String[]              @default([])
+  responsibilitiesTitle String?              @db.VarChar(240)
+  responsibilitiesItems String[]             @default([])
+  booksTitle            String?               @db.VarChar(240)
+  booksItems            String[]              @default([])
+  quoteTitle            String?               @db.VarChar(240)
+  quote                 String?
+  profileSections       Json?
+  phone                String?               @db.VarChar(40)
+  country              String?               @db.VarChar(120)
+  email                String?               @db.VarChar(320)
   imageUrl             String?
   profileMediaId       String?               @db.Uuid
   profileMedia         MediaAsset?           @relation("SpecialistProfileMedia", fields: [profileMediaId], references: [id], onDelete: SetNull)
+  pendingProfileChanges Json?
+  pendingProfileChangeAt DateTime?
+  profileVisible       Boolean             @default(true)
   status               SpecialistStatus      @default(ACTIVE)
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
@@ -323,6 +394,39 @@ model Specialist {
   consultationProducts ConsultationProduct[]
   appointments         Appointment[]
   courseAssignments    CourseSpecialist[]
+  clientNotes          SpecialistClientNote[]
+  payouts              SpecialistPayout[]
+}
+
+model SpecialistClientNote {
+  id           String     @id @default(uuid()) @db.Uuid
+  specialistId String     @db.Uuid
+  userId       String     @db.Uuid
+  body         String     @db.Text
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  specialist   Specialist @relation(fields: [specialistId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([specialistId, userId])
+  @@index([userId, updatedAt])
+}
+
+model SpecialistPayout {
+  id           String                @id @default(uuid()) @db.Uuid
+  specialistId String                @db.Uuid
+  amountMinor  Int
+  currency     String                @db.VarChar(3)
+  status       SpecialistPayoutStatus @default(PAID)
+  paidAt       DateTime?
+  reference    String?               @db.VarChar(200)
+  note         String?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  specialist   Specialist            @relation(fields: [specialistId], references: [id], onDelete: Cascade)
+
+  @@index([specialistId, createdAt])
+  @@index([specialistId, status, paidAt])
 }
 
 model Product {
@@ -333,6 +437,7 @@ model Product {
   kind           ProductKind
   status         ProductStatus        @default(DRAFT)
   priceMinor     Int
+  discountPercent Int                 @default(0)
   currency       String               @default("USD") @db.VarChar(3)
   accent         String?              @db.VarChar(120)
   label          String?              @db.VarChar(120)
@@ -375,11 +480,29 @@ model SessionPackage {
 }
 
 model GroupTherapyProduct {
-  productId      String  @id @db.Uuid
-  cohortLabel    String? @db.VarChar(200)
-  capacity       Int?
-  schedulePolicy String?
-  product        Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId        String                 @id @db.Uuid
+  cohortLabel      String?                @db.VarChar(200)
+  capacity         Int?
+  schedulePolicy   String?
+  instructorName   String?                @db.VarChar(200)
+  durationSessions Int?
+  meetingUrl       String?                @db.VarChar(2000)
+  product          Product                @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sessions         GroupTherapySession[]
+}
+
+model GroupTherapySession {
+  id                    String             @id @default(uuid()) @db.Uuid
+  groupTherapyProductId String             @db.Uuid
+  title                 String             @db.VarChar(240)
+  startsAt              DateTime
+  order                 Int
+  groupTherapyProduct   GroupTherapyProduct @relation(fields: [groupTherapyProductId], references: [productId], onDelete: Cascade)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  @@unique([groupTherapyProductId, order])
+  @@index([groupTherapyProductId, startsAt])
 }
 
 model CourseProduct {
@@ -552,6 +675,8 @@ model Appointment {
   status        AppointmentStatus @default(SCHEDULED)
   startsAt      DateTime
   endsAt        DateTime?
+  meetingUrl    String?           @db.VarChar(2000)
+  notes         String?           @db.Text
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   user          User              @relation("UserAppointments", fields: [userId], references: [id], onDelete: Restrict)
@@ -605,6 +730,7 @@ model Review {
 
 model Faq {
   id        String        @id @default(uuid()) @db.Uuid
+  pageKey   String        @default("home") @db.VarChar(80)
   question  String
   answer    String
   status    ContentStatus @default(DRAFT)
@@ -613,6 +739,7 @@ model Faq {
   updatedAt DateTime      @updatedAt
 
   @@index([status, sortOrder])
+  @@index([pageKey, status, sortOrder])
 }
 
 model Testimonial {
@@ -690,12 +817,15 @@ model IndividualConsultationTopic {
   signs              Json
   signsNote          String?
   why                String
+  whyTitle           String        @default("چرا پیش می‌آید؟") @db.VarChar(240)
   whenToGetHelpTitle String?       @db.VarChar(240)
   whenToGetHelp      Json
+  whatHelpsTitle     String        @default("چه کارهایی معمولاً کمک می‌کند؟") @db.VarChar(240)
   whatHelps          Json
   approachTitle      String?       @db.VarChar(240)
   approachParagraphs Json?
   approach           Json
+  customSections     Json?
   hideShortQuestions Boolean       @default(true)
   shortQuestions     Json
   imageMode          String        @default("multiply") @db.VarChar(20)
@@ -775,6 +905,8 @@ model SupportContribution {
 model PreconsultationRequest {
   id        String                       @id @default(uuid()) @db.Uuid
   userId    String?                      @db.Uuid
+  fullName  String                       @default("") @db.VarChar(200)
+  email     String                       @default("") @db.VarChar(320)
   country   String                       @db.VarChar(120)
   phone     String                       @db.VarChar(40)
   message   String?                      @db.Text
