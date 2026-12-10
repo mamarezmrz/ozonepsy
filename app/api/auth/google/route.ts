@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { createSessionToken } from "@/lib/auth/session";
+import { getPublicOrigin } from "@/lib/auth/public-origin";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   const intent = new URL(request.url).searchParams.get("intent") === "login" ? "login" : "signup";
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  if (!clientId) return NextResponse.redirect(new URL(`/${intent}?error=google-not-configured`, request.url));
+  if (!clientId) return NextResponse.redirect(new URL(`/${intent}?error=google-not-configured`, getPublicOrigin(request)));
 
   const state = createSessionToken();
   const redirectUri = process.env.GOOGLE_REDIRECT_URI?.trim() || new URL("/api/auth/google/callback", request.url).toString();

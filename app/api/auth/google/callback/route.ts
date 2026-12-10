@@ -4,11 +4,12 @@ import { setSessionCookie } from "@/lib/auth/session";
 import { authenticateGoogleUser, GoogleAuthError } from "@/lib/auth/google";
 import { getRequestMetadata } from "@/lib/security/request";
 import { AuthConflictError, InvalidCredentialsError } from "@/lib/auth/service";
+import { getPublicOrigin } from "@/lib/auth/public-origin";
 
 export const runtime = "nodejs";
 
 function redirectWithError(request: Request, code: string, intent: "login" | "signup" = "signup") {
-  return NextResponse.redirect(new URL(`/${intent}?error=${encodeURIComponent(code)}`, request.url));
+  return NextResponse.redirect(new URL(`/${intent}?error=${encodeURIComponent(code)}`, getPublicOrigin(request)));
 }
 
 export async function GET(request: Request) {
@@ -43,7 +44,7 @@ export async function GET(request: Request) {
     const profile = await profileResponse.json() as { sub?: string; email?: string; email_verified?: boolean; name?: string; given_name?: string; family_name?: string };
     const result = await authenticateGoogleUser({ subject: profile.sub ?? "", email: profile.email ?? "", emailVerified: profile.email_verified === true, name: profile.name, givenName: profile.given_name, familyName: profile.family_name }, getRequestMetadata(request));
     await setSessionCookie(result.token);
-    return NextResponse.redirect(new URL("/", request.url));
+    return NextResponse.redirect(new URL("/", getPublicOrigin(request)));
   } catch (error) {
     if (error instanceof GoogleAuthError || error instanceof InvalidCredentialsError || error instanceof AuthConflictError) return redirectWithError(request, "google-account-not-available", intent);
     return redirectWithError(request, "google-failed", intent);
